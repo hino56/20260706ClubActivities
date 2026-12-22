@@ -17,15 +17,6 @@ void InitStage()
 // 地面の描画：毎フレーム呼ぶ
 void DrawGround()
 {
-	// スタート地点の足場
-	DrawBox(
-		(int)(-100 - cameraX),
-		(int)(Stage::GROUND_Y - cameraY),
-		(int)(100 - cameraX),
-		(int)(2000 - cameraY),
-		GetColor(100, 100, 100),
-		TRUE
-	);
 
 	// ゴール：X・Yの両方にカメラ座標を反映
 	DrawBox(
@@ -33,7 +24,7 @@ void DrawGround()
 		(int)(Stage::GOAL_Y - cameraY),
 		(int)(6060 - cameraX),
 		(int)(1000 - cameraY),
-		GetColor(255, 255, 0),
+		GetColor(0, 180, 100),
 		TRUE
 	);
 

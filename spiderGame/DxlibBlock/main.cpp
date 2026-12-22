@@ -3,6 +3,7 @@
 #include "hook.h"
 #include"camera.h"
 #include"stage.h"
+#include "timer.h"
 
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
@@ -38,13 +39,28 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 	SetDrawScreen(DX_SCREEN_BACK);
 
 
-	//
 	bool wasSpaceDown = false;
 
+	// インスタンス
+	Timer timer;
+
+	//1秒当たりのマイクロ秒
+	constexpr float MICROSECONDS_PER_SECOND = 1000000.0f;
+
+	//前回の時間保存
+	LONGLONG oldTime = GetNowHiPerformanceCount();
 
 	//ゲームを動かし続けるループ
 	while (ProcessMessage() == 0)
 	{
+		//現在時間の取得
+		LONGLONG nowTime = GetNowHiPerformanceCount();
+
+		//経過時間の計算
+		float deltaTime = (nowTime - oldTime) / MICROSECONDS_PER_SECOND;
+
+		//時間の保存
+		oldTime = nowTime;
 
 		ClearDrawScreen();    //画面を真っ白(リセット)にする
 
@@ -52,12 +68,6 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 		const bool isSpaceDown = CheckHitKey(KEY_INPUT_RETURN) != 0;
 		const bool spacePressed = isSpaceDown && !wasSpaceDown;
 		wasSpaceDown = isSpaceDown;
-
-		if (!isTitle && (player.isClear || player.isGameOver) && spacePressed)
-		{
-			isTitle = true;
-		}
-
 
 		if (isTitle)
 		{
@@ -90,6 +100,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 				);
 			}
 
+			SetFontSize(28);
+
 			// スタート案内を中央に表示する
 			const char startText[] = " < START  :  [ ENTER ] > ";
 			const int textWidth = GetDrawStringWidth(
@@ -98,25 +110,55 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 
 			DrawString(
 				(1000 - textWidth) / 2,
-				titleY + titleHeight * 3 / 4, // 画像の上端から75%の位置
+				titleY + titleHeight * 70 / 100 - 5, // 画像の上端から75%の位置
 				startText,
 				GetColor(255, 255, 255)
 			);
 
-			if (CheckHitKey(KEY_INPUT_RETURN))
+			if (spacePressed)
 			{
 				InitPlayer();  // 初期位置に戻し、isClear を false にする
 				InitHook();    // フックを初期状態に戻す
+				timer.Init();
 				isTitle = false;
 			}
 
 			ScreenFlip();
 			continue; // タイトル表示中は、この下のゲーム処理を飛ばす
 		}
+		else if (!isTitle && (player.isClear || player.isGameOver) && spacePressed)
+		{
+			isTitle = true;
+		}
 
-		//更新
-		UpdatePlayer();
+
+
+		// 更新前の開始状態を保存
+		const bool wasStarted = player.isStarted;
+
+		// プレイヤーの更新
+		UpdatePlayer(deltaTime);
+
+		// 初回のフック接続時に計測開始
+		if (player.isStarted && !wasStarted)
+		{
+			timer.Start();
+		}
+
+		// 経過時間の更新
+		timer.Update();
+
+		// ゲーム終了時に計測を停止
+		if (player.isClear || player.isGameOver)
+		{
+			timer.Stop(player.isClear);
+		}
+
+		// カメラの更新
 		UpdateCamera();
+
+
+
 		// タイトル画像と同じ表示サイズにする
 		const int viewWidth = 1000;
 		const int viewHeight = viewWidth * 9 / 16; // 562
@@ -129,6 +171,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 		DrawGround();
 		DrawPlayer();
 		DrawHook();
+		timer.Draw();
 
 		// 描画範囲を画面全体に戻す
 		SetDrawArea(0, 0, 1000, 720);
@@ -146,37 +189,6 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 			);
 		}
 
-
-		//// 確認用
-		//DrawFormatString(
-		//	10, 10,
-		//	GetColor(255, 255, 255),
-		//	"player.x = %.1f",
-		//	player.x
-		//);
-
-		//DrawFormatString(
-		//	10, 40,
-		//	GetColor(255, 255, 255),
-		//	"cameraX = %.1f",
-		//	cameraX
-		//);
-
-		//DrawFormatString(
-		//	10, 70,
-		//	GetColor(255, 255, 255),
-		//	"player.y=%.1f",
-		//	player.y
-		//);
-
-		//DrawFormatString(
-		//	10, 100,
-		//	GetColor(255, 255, 255),
-		//	"cameraY=%.1f",
-		//	cameraY
-		//);
-
-
 		ScreenFlip();   //裏画面の完成品を表に描画する
 
 
@@ -185,7 +197,6 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 		{
 			break;
 		}
-
 	}
 
 	DxLib_End();    //ゲーム終了時にDxLibを終了させる

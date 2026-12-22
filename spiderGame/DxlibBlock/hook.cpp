@@ -31,6 +31,9 @@ void UpdateHook()
 	//Qキー入力時に実行
 	if (CheckHitKey(KEY_INPUT_Q))
 	{
+		//行動開始
+		player.isStarted = true;
+
 		//!hook.isActiveの結果が「true」の時実行
 		if (!hook.isActive)
 		{

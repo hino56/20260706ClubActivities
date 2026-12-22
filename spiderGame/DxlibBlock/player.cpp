@@ -7,116 +7,71 @@
 //型　 変数
 Player player;
 
+//定数
+//基準FPS
+constexpr float BASE_FPS = 240.0f;
+
+//重力
+constexpr float GRAVITY = 0.1f;
+
 //初期化
 void InitPlayer()
 {
-	player.x = 50.0f;
-	player.y = 150.0f;
+	player.x = 100.0f;
+	player.y = 200.0f;
 
-	/*player.positionTest.x = 50.0f;
-	player.positionTest.y = 50.0f;*/
 
 	player.vx = 0.0f;
 	player.vy = 0.0f;
 
-	player.isGround = false;
+
 	player.isGameOver = false;
 	player.isClear = false;
+	player.isStarted = false;
 }
 
 //更新
-void UpdatePlayer()
+void UpdatePlayer(float deltaTime)
 {
-	//ゲームオーバーの時実行
+	//終了時の更新不可
 	if (player.isGameOver || player.isClear)
 	{
 		return;
 	}
 
-
-	// 横移動する前のX座標を保存
-	float beforeX = player.x;
-
-	//CheckHitKey() → キーが押されているか調べる関数
-	//(KEY_INPUT_W) → 対象のキーは、W
-
-	if (!hook.isActive)
+	//開始時hook処理の実行
+	if (!player.isStarted)
 	{
-		//Aキーの設定
-		if (CheckHitKey(KEY_INPUT_A))
-		{
-			player.x -= 2.0f;
-		}
+		UpdateHook();
 
-		//Dキーの設定
-		if (CheckHitKey(KEY_INPUT_D))
-		{
-			player.x += 2.0f;
-		}
+		return;
 	}
 
-	// 移動前の足元のY座標を保存
-	float beforeFootY = player.y + 10;
+	//時間補正
+	const float frameScale = deltaTime * BASE_FPS;
 
-	// 接地状態をリセット
-	player.isGround = false;
+	//座標更新
+	player.x += player.vx * frameScale;
+	player.y += player.vy * frameScale;
 
-	// 重力の追加
-	player.vy += 0.1f;
-
-	// 座標の更新（それぞれ1回だけ）
-	player.x += player.vx;
-	player.y += player.vy;
-
-	// 足場と縦方向に重なっているときだけ、横の衝突を調べる
-// 足場の上端：Stage::GROUND_Y、下端：2000
-	if (player.y + 10 > Stage::GROUND_Y &&
-		player.y - 10 < 2000)
-	{
-		// 左から衝突：プレイヤーの右端が足場の左端を通過した
-		if (beforeX + 10 <= -100 && player.x + 10 > -100)
-		{
-			player.x = -110; // 右端を足場の左端に合わせる
-			player.vx = 0;   // 横方向の慣性を止める
-		}
-		// 右から衝突：プレイヤーの左端が足場の右端を通過した
-		else if (beforeX - 10 >= 100 && player.x - 10 < 100)
-		{
-			player.x = 110; // 左端を足場の右端に合わせる
-			player.vx = 0;  // 横方向の慣性を止める
-		}
-	}
-
-	// 地面の当たり判定
-	if (player.x + 10 > -100 && player.x - 10 < 100)
-	{
-		// 落下中に足場の上面を通過したら着地
-		if (player.vy >= 0 &&
-			beforeFootY <= Stage::GROUND_Y &&
-			player.y + 10 >= Stage::GROUND_Y)
-		{
-			player.y = Stage::GROUND_Y - 10;
-			player.vy = 0;
-			player.vx = 0;
-
-		}
-	}
-
-	//一定距離進んだらゲームクリア
+	//クリア判定
 	if (player.x >= CLEAR_X)
 	{
 		player.isClear = true;
 		return;
 	}
 
-	// フックに接続中でも、一定の高さまで落ちたらゲームオーバー
+	//ゲームオーバー判定
 	if (player.y >= GAME_OVER_Y)
 	{
 		player.isGameOver = true;
 		return;
 	}
 
-	//hookの判定
+	//重力追加
+	player.vy += GRAVITY * frameScale;
+
+	//hook更新
 	UpdateHook();
 }
 
@@ -124,11 +79,7 @@ void DrawPlayer()
 {
 	if (player.isGameOver || player.isClear)
 	{
-		constexpr int CENTER_X = 500;
-		constexpr int CENTER_Y = 275;
-		constexpr int RESULT_FONT_SIZE = 48;
-		constexpr int GUIDE_FONT_SIZE = 20;
-		constexpr int GUIDE_OFFSET_Y = 50;
+
 
 		const char clearText[] = "GAME CLEAR";
 		const char gameOverText[] = "GAME OVER";
